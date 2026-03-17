@@ -1,0 +1,1285 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bolåneanalys</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #f0ede8;
+  --surface:  #ffffff;
+  --surface2: #f5f2ed;
+  --border:   #d8d2c8;
+  --border2:  #c8c0b4;
+  --text:     #1c1814;
+  --text2:    #4a4540;
+  --muted:    #8a8078;
+  --accent:   #2b5228;
+  --accent2:  #c87a3a;
+  --danger:   #c0392b;
+  --warn:     #d06010;
+  --ok:       #27a050;
+  --r:        12px;
+  --sh:       0 2px 16px rgba(0,0,0,.08);
+
+  /* Zebra-färger för lånekort */
+  --z1-bg:    #ffffff;
+  --z1-hd:    #f0f7ef;
+  --z1-bd:    #2b5228;
+  --z2-bg:    #fffaf4;
+  --z2-hd:    #fef3e2;
+  --z2-bd:    #c87a3a;
+  --z3-bg:    #f4f7ff;
+  --z3-hd:    #e8eeff;
+  --z3-bd:    #3b5bdb;
+  --z4-bg:    #fff4f7;
+  --z4-hd:    #ffe8ef;
+  --z4-bd:    #c2255c;
+
+  /* Analys-kort färger */
+  --a1:       #e8f4e8;
+  --a1-bd:    #2b5228;
+  --a2:       #fef3e2;
+  --a2-bd:    #c87a3a;
+  --a3:       #eef2ff;
+  --a3-bd:    #3b5bdb;
+  --a4:       #fff0f6;
+  --a4-bd:    #c2255c;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.6;min-height:100vh}
+
+/* ── VIEWS ── */
+.view{display:none}.view.active{display:block}
+
+/* ── AUTH ── */
+.auth-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#f8f5f0 0%,#e8f0e6 60%,#f0ebe0 100%)}
+.auth-card{background:var(--surface);border-radius:24px;padding:56px 48px;width:380px;max-width:95vw;box-shadow:0 12px 48px rgba(0,0,0,.12);text-align:center;border:1px solid var(--border)}
+.auth-logo{width:64px;height:64px;background:var(--accent);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 24px}
+.auth-card h1{font-family:'Playfair Display',serif;font-size:1.9rem;margin-bottom:8px}
+.auth-card p{color:var(--muted);font-size:14px;margin-bottom:32px}
+.pin-dots{display:flex;gap:12px;justify-content:center;margin-bottom:24px}
+.pin-dot{width:14px;height:14px;border-radius:50%;background:var(--border);transition:background .15s}
+.pin-dot.filled{background:var(--accent)}
+.pin-hidden{position:absolute;opacity:0;width:1px;height:1px}
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:240px;margin:0 auto 16px}
+.num-btn{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:16px;font-size:1.3rem;font-family:'Playfair Display',serif;cursor:pointer;transition:all .12s;color:var(--text)}
+.num-btn:hover{background:var(--border)}
+.num-btn:active{transform:scale(.95)}
+.num-btn.del{font-size:1rem;font-family:'DM Sans',sans-serif;color:var(--muted)}
+
+/* ── NAV ── */
+nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:100;height:56px;box-shadow:0 1px 8px rgba(0,0,0,.06)}
+.nav-brand{font-family:'Playfair Display',serif;font-size:1.15rem;color:var(--accent);margin-right:auto;cursor:pointer;letter-spacing:-.01em}
+.nav-btn{background:none;border:none;padding:7px 13px;cursor:pointer;color:var(--muted);font-size:13px;font-family:inherit;border-radius:8px;transition:all .15s}
+.nav-btn:hover{background:var(--bg);color:var(--text)}
+.nav-btn.active{color:var(--accent);font-weight:600;background:rgba(43,82,40,.08)}
+.nav-divider{width:1px;height:20px;background:var(--border);margin:0 4px}
+
+/* ── PAGE ── */
+.page{max-width:960px;margin:0 auto;padding:32px 24px}
+.page-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px;gap:16px;flex-wrap:wrap}
+.page-title{font-family:'Playfair Display',serif;font-size:1.9rem;line-height:1.2}
+.page-sub{color:var(--muted);margin-top:4px;font-size:14px}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border-radius:var(--r);border:1px solid var(--border);padding:24px;box-shadow:var(--sh)}
+.card+.card,.card+.section-card{margin-top:20px}
+.card-title{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:16px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.card-header .card-title{margin-bottom:0}
+
+/* ── STATS ── */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:24px}
+.stat-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;box-shadow:var(--sh)}
+.stat-box.accent{background:var(--accent);border-color:var(--accent)}
+.stat-box.accent .stat-lbl,.stat-box.accent .stat-note{color:rgba(255,255,255,.65)}
+.stat-box.accent .stat-val{color:#fff}
+.stat-box.warn{background:#fff8f0;border-color:#fcd59a}
+.stat-lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:6px}
+.stat-val{font-family:'Playfair Display',serif;font-size:1.7rem;line-height:1;color:var(--text)}
+.stat-note{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;border:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:500;transition:all .15s;text-decoration:none;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#224420;transform:translateY(-1px)}
+.btn-secondary{background:var(--bg);color:var(--text);border:1.5px solid var(--border)}.btn-secondary:hover{background:var(--border)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-warn{background:var(--accent2);color:#fff}
+.btn-sm{padding:6px 12px;font-size:12px}
+.btn-full{width:100%;justify-content:center}
+.btn-ghost{background:none;border:none;color:var(--muted);padding:4px 8px;cursor:pointer;font-size:13px;font-family:inherit;border-radius:6px}
+.btn-ghost:hover{color:var(--danger)}
+
+/* ── FORMS ── */
+label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px;margin-top:14px}
+input,select,textarea{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:8px;font-family:inherit;font-size:14px;background:var(--bg);color:var(--text);outline:none;transition:border .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);background:#fff}
+.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+
+/* ── TABLE ── */
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:14px}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg)}
+
+/* ── BADGES ── */
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600}
+.badge-green{background:#e8f5e9;color:#2e7d32}.badge-red{background:#ffebee;color:#c62828}
+.badge-warn{background:#fff3e0;color:#e65100}.badge-blue{background:#e3f2fd;color:#1565c0}
+
+/* ── NOTIFICATIONS ── */
+.notif{display:flex;gap:12px;padding:14px 16px;border-radius:10px;margin-bottom:10px;align-items:flex-start}
+.notif.danger{background:#ffebee;border:1px solid #ffcdd2}
+.notif.warn{background:#fff8e1;border:1px solid #ffe082}
+.notif.ok{background:#e8f5e9;border:1px solid #c8e6c9}
+.notif.info{background:#e3f2fd;border:1px solid #90caf9}
+.notif-icon{font-size:1.3rem;flex-shrink:0;margin-top:1px}
+.notif-title{font-weight:600;font-size:14px;margin-bottom:2px}
+.notif-text{font-size:13px;color:var(--muted)}
+
+/* ── MODAL ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:18px;padding:32px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.modal h2{font-family:'Playfair Display',serif;font-size:1.4rem;margin-bottom:20px}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:24px}
+
+/* ── FLASH ── */
+.flash{padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:13px}
+.flash-ok{background:#e8f5e9;color:#2e7d32;border:1px solid #c8e6c9}
+.flash-err{background:#ffebee;color:#c62828;border:1px solid #ffcdd2}
+
+/* ── LAN CARD – zebra ── */
+.lan-card{border:2px solid var(--border2);border-radius:12px;overflow:hidden;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.lan-card:nth-child(4n+1){border-color:var(--z1-bd);}
+.lan-card:nth-child(4n+2){border-color:var(--z2-bd);}
+.lan-card:nth-child(4n+3){border-color:var(--z3-bd);}
+.lan-card:nth-child(4n+0){border-color:var(--z4-bd);}
+.lan-card-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--surface);cursor:pointer;gap:8px;border-left:5px solid transparent}
+.lan-card:nth-child(4n+1) .lan-card-header{background:var(--z1-hd);border-left-color:var(--z1-bd)}
+.lan-card:nth-child(4n+2) .lan-card-header{background:var(--z2-hd);border-left-color:var(--z2-bd)}
+.lan-card:nth-child(4n+3) .lan-card-header{background:var(--z3-hd);border-left-color:var(--z3-bd)}
+.lan-card:nth-child(4n+0) .lan-card-header{background:var(--z4-hd);border-left-color:var(--z4-bd)}
+.lan-card-header:hover{filter:brightness(.97)}
+.lan-bank{font-weight:700;font-size:15px}
+.lan-meta{font-size:12px;color:var(--muted);margin-top:2px}
+.lan-rate{font-family:'Playfair Display',serif;font-size:1.4rem}
+.lan-rate.bad{color:var(--danger)}.lan-rate.warn{color:var(--warn)}.lan-rate.ok{color:var(--ok)}
+.lan-body{display:none;padding:18px;background:#fdfcfa;border-top:1px solid var(--border)}
+.lan-body.open{display:block}
+
+/* ── ANALYS LÅNEKORT – tydligt separerade ── */
+.analys-lan-card{border-radius:14px;margin-bottom:20px;overflow:hidden;box-shadow:0 3px 16px rgba(0,0,0,.09)}
+.analys-lan-card:nth-child(4n+1){border:2px solid var(--a1-bd)}
+.analys-lan-card:nth-child(4n+2){border:2px solid var(--a2-bd)}
+.analys-lan-card:nth-child(4n+3){border:2px solid var(--a3-bd)}
+.analys-lan-card:nth-child(4n+0){border:2px solid var(--a4-bd)}
+.analys-lan-header{padding:16px 20px;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
+.analys-lan-card:nth-child(4n+1) .analys-lan-header{background:var(--a1)}
+.analys-lan-card:nth-child(4n+2) .analys-lan-header{background:var(--a2)}
+.analys-lan-card:nth-child(4n+3) .analys-lan-header{background:var(--a3)}
+.analys-lan-card:nth-child(4n+0) .analys-lan-header{background:var(--a4)}
+.analys-lan-body{background:#fff;padding:20px}
+.analys-section{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.analys-section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:10px}
+
+/* ── KONKURRENT TABLE ── */
+.konkurrent-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)}
+.konkurrent-row:last-child{border-bottom:none}
+.save-badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+.save-pos{background:#e8f5e9;color:#2e7d32}
+.save-neg{background:#ffebee;color:#c62828}
+
+/* ── MANUS BOX ── */
+.manus-box{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px;font-size:13px;line-height:1.8;color:var(--text2)}
+.manus-box p{margin-bottom:6px}
+.manus-update-note{background:rgba(139,92,246,.08);border:1px solid rgba(139,92,246,.25);border-radius:8px;padding:8px 12px;font-size:12px;color:#7c3aed;font-weight:600;margin-bottom:12px;display:none}
+
+/* ── BELANING ── */
+.ltv-bar{height:10px;background:var(--border);border-radius:99px;overflow:hidden;margin:6px 0}
+.ltv-fill{height:100%;border-radius:99px;transition:width .4s ease}
+
+/* ── MISC ── */
+.divider{border:none;border-top:1px solid var(--border);margin:18px 0}
+.text-muted{color:var(--muted)}.fw6{font-weight:600}
+.mt8{margin-top:8px}.mt16{margin-top:16px}.mt24{margin-top:24px}
+.gap8{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(0,0,0,.1);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:40px;color:var(--muted)}
+.empty-icon{font-size:2.5rem;margin-bottom:12px}
+.empty h3{font-size:1rem;color:var(--text);margin-bottom:6px}
+
+/* ── TAXERINGSINFO ── */
+.tax-calc{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;color:var(--muted)}
+.tax-calc strong{color:var(--accent);font-size:15px}
+
+@media(max-width:600px){
+  nav{padding:0 12px}.page{padding:20px 16px}
+  .stat-grid{grid-template-columns:1fr 1fr}
+  .auth-card{padding:36px 24px}
+  .modal{padding:24px}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ AUTH ═══════════════ -->
+<div id="v-setup" class="view">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-logo">🏠</div>
+      <h1>Bolåneanalys</h1>
+      <p>Välj en 4-siffrig PIN för att skydda din data</p>
+      <div id="setup-flash"></div>
+      <div class="pin-dots" id="setup-dots">
+        <div class="pin-dot" id="sd0"></div><div class="pin-dot" id="sd1"></div>
+        <div class="pin-dot" id="sd2"></div><div class="pin-dot" id="sd3"></div>
+      </div>
+      <div class="numpad" id="setup-numpad"></div>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">All data sparas lokalt i din webbläsare</p>
+    </div>
+  </div>
+</div>
+
+<div id="v-login" class="view">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-logo">🔐</div>
+      <h1>Bolåneanalys</h1>
+      <p>Ange din PIN-kod</p>
+      <div id="login-flash"></div>
+      <div class="pin-dots" id="login-dots">
+        <div class="pin-dot" id="ld0"></div><div class="pin-dot" id="ld1"></div>
+        <div class="pin-dot" id="ld2"></div><div class="pin-dot" id="ld3"></div>
+      </div>
+      <div class="numpad" id="login-numpad"></div>
+      <button class="btn btn-ghost btn-full mt8" onclick="showResetConfirm()" style="font-size:12px">Glömt PIN? (raderar PIN, data finns kvar)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ APP ═══════════════ -->
+<div id="v-app" class="view">
+  <nav>
+    <span class="nav-brand" onclick="showPage('oversikt')">🏠 Bolåneanalys</span>
+    <button class="nav-btn" id="nav-oversikt" onclick="showPage('oversikt')">Översikt</button>
+    <button class="nav-btn" id="nav-lan" onclick="showPage('lan')">Mina lån</button>
+    <button class="nav-btn" id="nav-analys" onclick="showPage('analys')">Analys & Förhandling</button>
+    <div class="nav-divider"></div>
+    <button class="nav-btn" onclick="openModal('modal-export')">↓ Backup</button>
+    <button class="nav-btn" onclick="doLogout()">Logga ut</button>
+  </nav>
+
+  <!-- ÖVERSIKT -->
+  <div id="page-oversikt" class="view page"><div id="oversikt-content"></div></div>
+
+  <!-- MINA LÅN -->
+  <div id="page-lan" class="view page"><div id="lan-content"></div></div>
+
+  <!-- ANALYS -->
+  <div id="page-analys" class="view page"><div id="analys-content"></div></div>
+</div>
+
+<!-- ═══════════════ MODALS ═══════════════ -->
+
+<!-- Nytt/Redigera fastighet -->
+<div class="modal-overlay" id="modal-fastighet">
+  <div class="modal">
+    <h2 id="modal-fastighet-title">🏡 Fastighet</h2>
+    <div id="fastighet-flash"></div>
+    <label>Namn *</label>
+    <input id="f-namn" placeholder="t.ex. Villan, Sommarstugan">
+    <label>Adress</label>
+    <input id="f-adress" placeholder="Gatuadress">
+    <div class="row">
+      <div><label>Köpeskilling (kr)</label><input id="f-kop" type="number" placeholder="3500000"></div>
+      <div><label>Boarea (kvm)</label><input id="f-yta" type="number" placeholder="120"></div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Taxeringsvärde (kr)</label>
+        <input id="f-tax" type="number" placeholder="2500000" oninput="updateTaxCalc()">
+        <div class="tax-calc" id="tax-calc-info" style="display:none">
+          Förväntat marknadsvärde (×1.4): <strong id="tax-calc-val">–</strong>
+        </div>
+      </div>
+      <div><label>Pantbrev (kr)</label><input id="f-pant" type="number" placeholder="0"></div>
+    </div>
+    <label>Uppskattat marknadsvärde (kr) <span style="font-weight:400;color:var(--muted)">(fylls i automatiskt från taxering × 1.4)</span></label>
+    <input id="f-marknad" type="number" placeholder="Autofyllt eller ange manuellt" oninput="marketManualOverride=true">
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-fastighet')">Avbryt</button>
+      <button class="btn btn-primary" onclick="sparaFastighet()">Spara</button>
+    </div>
+  </div>
+</div>
+
+<!-- Nytt/Redigera lån -->
+<div class="modal-overlay" id="modal-lan">
+  <div class="modal">
+    <h2 id="modal-lan-title">🏦 Lånedel</h2>
+    <div id="lan-flash"></div>
+    <div class="row">
+      <div><label>Bank</label><input id="l-bank" placeholder="Handelsbanken, SBAB..."></div>
+      <div><label>Belopp (kr) *</label><input id="l-belopp" type="number" placeholder="1500000"></div>
+    </div>
+    <div class="row">
+      <div><label>Ränta (%) *</label><input id="l-ranta" type="number" step="0.01" placeholder="3.39"></div>
+      <div><label>Månadsamortering (kr)</label><input id="l-amort" type="number" placeholder="3000"></div>
+    </div>
+    <div class="row">
+      <div><label>Fakturerat/mån (kr)</label><input id="l-fakt" type="number" placeholder="Faktisk betalning inkl. amortering"></div>
+      <div>
+        <label>Bindningstid</label>
+        <select id="l-bind">
+          <option value="Rörlig">Rörlig</option>
+          <option value="3 månader">3 månader</option>
+          <option value="1 år">1 år</option>
+          <option value="2 år">2 år</option>
+          <option value="3 år">3 år</option>
+          <option value="5 år">5 år</option>
+          <option value="10 år">10 år</option>
+        </select>
+      </div>
+    </div>
+    <label>Räntan löper ut</label>
+    <input id="l-slutar" type="date">
+    <div class="row">
+      <div>
+        <label>Fastighet</label>
+        <select id="l-fastighet"></select>
+      </div>
+    </div>
+    <label>Anteckning</label>
+    <input id="l-not" placeholder="Fritext">
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-lan')">Avbryt</button>
+      <button class="btn btn-primary" onclick="sparaLan()">Spara lån</button>
+    </div>
+  </div>
+</div>
+
+<!-- Export/Import -->
+<div class="modal-overlay" id="modal-export">
+  <div class="modal">
+    <h2>💾 Backup & Återställ</h2>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:20px">Din data lagras lokalt i webbläsaren. Exportera regelbundet för säkerhetskopiering.</p>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Exportera backup</div>
+      <button class="btn btn-primary" onclick="exportData()">⬇ Ladda ner JSON-backup</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Återställ från backup</div>
+      <div id="import-flash"></div>
+      <input type="file" id="import-file" accept=".json" style="margin-bottom:12px">
+      <button class="btn btn-warn" onclick="importData()">⬆ Importera backup</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-export')">Stäng</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bekräfta radera -->
+<div class="modal-overlay" id="modal-confirm">
+  <div class="modal" style="max-width:360px">
+    <h2 id="confirm-title">Är du säker?</h2>
+    <p id="confirm-text" style="color:var(--muted);margin-bottom:24px"></p>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-confirm')">Avbryt</button>
+      <button class="btn btn-danger" id="confirm-ok">Ta bort</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// DATABASE (localStorage)
+// ═══════════════════════════════════════════════════════════
+const DB = {
+  KEY: 'bolane_app_v1',
+  default() {
+    return { fastigheter:[], lan:[], pin:null, nextId:1 };
+  },
+  get() {
+    try { return JSON.parse(localStorage.getItem(this.KEY)) || this.default(); }
+    catch(e) { return this.default(); }
+  },
+  save(d) { localStorage.setItem(this.KEY, JSON.stringify(d)); },
+  nextId() {
+    const d = this.get();
+    // Use timestamp-based ID to prevent collisions
+    const id = Date.now() + Math.floor(Math.random()*1000);
+    return id;
+  },
+
+  // Fastigheter
+  getFastigheter() { return this.get().fastigheter || []; },
+  getFastighetById(id) { return this.getFastigheter().find(f=>f.id===id); },
+  addFastighet(f) {
+    const d = this.get();
+    f.id = this.nextId();
+    f.skapad = today();
+    d.fastigheter.push(f);
+    this.save(d);
+    return f.id;
+  },
+  updateFastighet(id, fields) {
+    const d = this.get();
+    const i = d.fastigheter.findIndex(f=>f.id===id);
+    if(i>=0){ Object.assign(d.fastigheter[i], fields); this.save(d); }
+  },
+  deleteFastighet(id) {
+    const d = this.get();
+    d.fastigheter = d.fastigheter.filter(f=>f.id!==id);
+    d.lan = d.lan.filter(l=>l.fastighet_id!==id);
+    this.save(d);
+  },
+
+  // Lån
+  getLan(fastighetId) {
+    const all = this.get().lan || [];
+    return fastighetId ? all.filter(l=>l.fastighet_id===fastighetId) : all;
+  },
+  getLanById(id) { return (this.get().lan||[]).find(l=>l.id===id); },
+  addLan(l) {
+    const d = this.get();
+    l.id = this.nextId();
+    l.skapad = today();
+    if(!d.lan) d.lan = [];
+    d.lan.push(l);
+    this.save(d);
+    return l.id;
+  },
+  updateLan(id, fields) {
+    const d = this.get();
+    const i = (d.lan||[]).findIndex(l=>l.id===id);
+    if(i>=0){ Object.assign(d.lan[i], fields); this.save(d); }
+  },
+  deleteLan(id) {
+    const d = this.get();
+    d.lan = (d.lan||[]).filter(l=>l.id!==id);
+    this.save(d);
+  },
+
+  // Auth
+  getPin() { return this.get().pin; },
+  setPin(hash) { const d=this.get(); d.pin=hash; this.save(d); },
+};
+
+// ═══════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════
+const fmt = n => Math.round(n).toLocaleString('sv-SE');
+const fmtKr = n => fmt(n) + ' kr';
+const fmtP = n => (typeof n==='number'?n.toFixed(2):'–') + '%';
+const today = () => new Date().toISOString().slice(0,10);
+const daysUntil = d => d ? Math.round((new Date(d)-new Date())/86400000) : null;
+
+function flash(id, msg, type='ok') {
+  const el = document.getElementById(id);
+  if(!el) return;
+  el.innerHTML = `<div class="flash flash-${type}">${msg}</div>`;
+  if(type==='ok') setTimeout(()=>el.innerHTML='', 3000);
+}
+
+async function hashPin(pin) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pin + 'bolane2025salt'));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+// PIN PAD
+// ═══════════════════════════════════════════════════════════
+let setupBuffer = '', loginBuffer = '';
+
+function buildNumpad(containerId, bufferVar, onComplete, dotsPrefix) {
+  const el = document.getElementById(containerId);
+  const nums = ['1','2','3','4','5','6','7','8','9','','0','⌫'];
+  el.innerHTML = nums.map(n => {
+    if(n==='') return '<div></div>';
+    const cls = n==='⌫' ? 'num-btn del' : 'num-btn';
+    return `<button class="${cls}" onclick="numPress('${bufferVar}','${n}','${dotsPrefix}',${onComplete})">${n}</button>`;
+  }).join('');
+}
+
+function numPress(bufVar, key, dots, onComplete) {
+  if(bufVar==='setup') {
+    if(key==='⌫') { setupBuffer=setupBuffer.slice(0,-1); }
+    else if(setupBuffer.length<4) setupBuffer += key;
+    updateDots(dots, setupBuffer.length);
+    if(setupBuffer.length===4) setTimeout(doSetup, 150);
+  } else {
+    if(key==='⌫') { loginBuffer=loginBuffer.slice(0,-1); }
+    else if(loginBuffer.length<4) loginBuffer += key;
+    updateDots(dots, loginBuffer.length);
+    if(loginBuffer.length===4) setTimeout(doLogin, 150);
+  }
+}
+
+function updateDots(prefix, count) {
+  for(let i=0;i<4;i++) {
+    const el = document.getElementById(prefix+i);
+    if(el) el.classList.toggle('filled', i<count);
+  }
+}
+
+async function doSetup() {
+  if(setupBuffer.length < 4) { flash('setup-flash','Ange 4 siffror.','err'); setupBuffer=''; updateDots('sd',0); return; }
+  DB.setPin(await hashPin(setupBuffer));
+  sessionStorage.setItem('blog_in','1');
+  isLoggedIn = true;
+  setupBuffer = '';
+  show('v-app'); initApp();
+}
+
+async function doLogin() {
+  const stored = DB.getPin();
+  const h = await hashPin(loginBuffer);
+  loginBuffer = '';
+  updateDots('ld', 0);
+  if(h !== stored) {
+    flash('login-flash','Fel PIN.','err');
+    // Shake animation
+    const card = document.querySelector('#v-login .auth-card');
+    card.style.animation='shake .3s ease';
+    setTimeout(()=>card.style.animation='',400);
+    return;
+  }
+  sessionStorage.setItem('blog_in','1');
+  isLoggedIn = true;
+  show('v-app'); initApp();
+}
+
+function doLogout() { sessionStorage.removeItem('blog_in'); isLoggedIn=false; location.reload(); }
+
+function showResetConfirm() {
+  if(confirm('Radera PIN (data finns kvar)? Du måste välja ny PIN.')) { DB.setPin(null); location.reload(); }
+}
+
+// ═══════════════════════════════════════════════════════════
+// ROUTING
+// ═══════════════════════════════════════════════════════════
+let isLoggedIn = sessionStorage.getItem('blog_in')==='1';
+
+function show(id) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById(id)?.classList.add('active');
+}
+
+function showPage(name) {
+  document.querySelectorAll('#v-app .view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name)?.classList.add('active');
+  document.getElementById('nav-'+name)?.classList.add('active');
+  if(name==='oversikt') renderOversikt();
+  if(name==='lan') renderLan();
+  if(name==='analys') renderAnalys();
+}
+
+function checkAuth() {
+  const pin = DB.getPin();
+  if(!pin) { buildNumpad('setup-numpad','setup',doSetup,'sd'); show('v-setup'); return; }
+  if(!isLoggedIn) { buildNumpad('login-numpad','login',doLogin,'ld'); show('v-login'); return; }
+  show('v-app'); initApp();
+}
+
+function initApp() { showPage('oversikt'); }
+
+// ═══════════════════════════════════════════════════════════
+// BERÄKNINGAR
+// ═══════════════════════════════════════════════════════════
+function calcLanSummary(lan) {
+  if(!lan.length) return { total_skuld:0, total_manad:0, total_amort:0, viktad_ranta:0, arlig_ranta_kr:0 };
+  let skuld=0, manad=0, amort=0, vn=0;
+  lan.forEach(l => {
+    const b=parseFloat(l.belopp)||0, r=parseFloat(l.ranta)||0, a=parseFloat(l.amortering)||0, f=parseFloat(l.fakturerat)||0;
+    skuld+=b; manad+=f||Math.round(b*r/100/12+a); amort+=a; vn+=b*r;
+  });
+  const vr = skuld ? Math.round(vn/skuld*100)/100 : 0;
+  return { total_skuld:skuld, total_manad:Math.round(manad), total_amort:amort, viktad_ranta:vr, arlig_ranta_kr:Math.round(skuld*vr/100) };
+}
+
+function getNextForfall(lan) {
+  let best = null;
+  lan.forEach(l => {
+    if(!l.ranta_slutar) return;
+    const d = new Date(l.ranta_slutar), days = Math.round((d-new Date())/86400000);
+    if(!best || d < new Date(best.datum)) best = { bank:l.bank||'', datum:l.ranta_slutar, days, akut:days<=30, varning:days<=60 };
+  });
+  return best;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER: ÖVERSIKT
+// ═══════════════════════════════════════════════════════════
+function renderOversikt() {
+  const el = document.getElementById('oversikt-content');
+  const fastigheter = DB.getFastigheter();
+  const allaLan = DB.getLan();
+  const allaSamm = calcLanSummary(allaLan);
+
+  if(!fastigheter.length) {
+    el.innerHTML = `
+      <div class="page-header">
+        <div><h1 class="page-title">Mina fastigheter</h1><p class="page-sub">Kom igång genom att lägga till en fastighet</p></div>
+        <button class="btn btn-primary" onclick="openFastighetModal()">+ Lägg till fastighet</button>
+      </div>
+      <div class="empty"><div class="empty-icon">🏡</div><h3>Inga fastigheter</h3><p>Lägg till din första fastighet för att komma igång.</p></div>`;
+    return;
+  }
+
+  // Varningar
+  let notifHtml = '';
+  allaLan.forEach(l => {
+    const days = daysUntil(l.ranta_slutar);
+    if(days !== null && days <= 60) {
+      const cls = days<=30?'danger':'warn';
+      const icon = days<=30?'🔥':'⏰';
+      notifHtml += `<div class="notif ${cls}">
+        <span class="notif-icon">${icon}</span>
+        <div><div class="notif-title">${l.bank||'Lån'} – löper ut om ${days} dagar (${l.ranta_slutar})</div>
+        <div class="notif-text">Kontakta banken och jämför alternativ innan det är för sent.</div></div>
+      </div>`;
+    }
+  });
+
+  let html = `
+    <div class="page-header">
+      <div><h1 class="page-title">Mina fastigheter</h1><p class="page-sub">Sammanfattning av din fastighetsportfölj</p></div>
+      <button class="btn btn-primary" onclick="openFastighetModal()">+ Lägg till fastighet</button>
+    </div>`;
+
+  if(notifHtml) html += `<div style="margin-bottom:24px">${notifHtml}</div>`;
+
+  if(allaLan.length > 0) {
+    const totalMarknad = fastigheter.reduce((s,f)=>s+(f.marknadsvarde||f.taxvarde*1.4||0),0);
+    const ltv = totalMarknad ? Math.round(allaSamm.total_skuld/totalMarknad*100) : null;
+    html += `<div class="stat-grid">
+      <div class="stat-box accent"><div class="stat-lbl">Total skuld</div><div class="stat-val">${fmt(allaSamm.total_skuld)}</div><div class="stat-note">kr</div></div>
+      <div class="stat-box"><div class="stat-lbl">Månadsbetalning</div><div class="stat-val">${fmt(allaSamm.total_manad)}</div><div class="stat-note">kr/mån inkl. amortering</div></div>
+      <div class="stat-box"><div class="stat-lbl">Viktad ränta</div><div class="stat-val">${allaSamm.viktad_ranta}%</div><div class="stat-note">genomsnitt alla lån</div></div>
+      ${ltv ? `<div class="stat-box ${ltv>70?'warn':''}"><div class="stat-lbl">Belåningsgrad</div><div class="stat-val">${ltv}%</div><div class="stat-note">av marknadsvärde</div></div>` : ''}
+    </div>`;
+  }
+
+  html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">`;
+  fastigheter.forEach(f => {
+    const lan = DB.getLan(f.id);
+    const samm = calcLanSummary(lan);
+    const mv = f.marknadsvarde || (f.taxvarde ? f.taxvarde*1.4 : null);
+    const ltv = mv && samm.total_skuld ? Math.round(samm.total_skuld/mv*100) : null;
+    html += `<div class="card" style="cursor:pointer" onclick="showPage('lan')">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+        <div>
+          <div style="font-family:'Playfair Display',serif;font-size:1.2rem">🏠 ${f.namn}</div>
+          ${f.adress?`<div style="font-size:12px;color:var(--muted)">${f.adress}</div>`:''}
+        </div>
+        <div class="gap8">
+          <button class="btn btn-ghost" style="font-size:16px;padding:4px" onclick="event.stopPropagation();openFastighetModal(${f.id})">✏️</button>
+          <button class="btn btn-ghost" style="font-size:16px;padding:4px" onclick="event.stopPropagation();confirmDelete('fastighet',${f.id},'${f.namn}')">🗑</button>
+        </div>
+      </div>
+      <div class="stat-grid" style="margin-bottom:0;grid-template-columns:1fr 1fr">
+        <div><div class="stat-lbl">Skuld</div><div style="font-size:1.2rem;font-family:'Playfair Display',serif">${samm.total_skuld?fmt(samm.total_skuld):'–'}</div></div>
+        <div><div class="stat-lbl">Ränta</div><div style="font-size:1.2rem;font-family:'Playfair Display',serif">${samm.viktad_ranta||'–'}%</div></div>
+        ${mv?`<div><div class="stat-lbl">Mark.värde</div><div style="font-size:1.1rem;font-family:'Playfair Display',serif">${fmt(mv)}</div></div>`:''}
+        ${ltv?`<div><div class="stat-lbl">Belåning</div><div style="font-size:1.1rem;font-family:'Playfair Display',serif;color:${ltv>70?'var(--warn)':'var(--ok)'}">${ltv}%</div></div>`:''}
+      </div>
+      ${ltv?`<div class="ltv-bar" style="margin-top:12px"><div class="ltv-fill" style="width:${Math.min(ltv,100)}%;background:${ltv>70?'var(--warn)':ltv>50?'var(--accent2)':'var(--ok)'}"></div></div>`:''}
+      <div style="margin-top:10px;font-size:13px;color:var(--muted)">${lan.length} lånedel${lan.length!==1?'ar':''}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  el.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER: MINA LÅN
+// ═══════════════════════════════════════════════════════════
+function renderLan() {
+  const el = document.getElementById('lan-content');
+  const fastigheter = DB.getFastigheter();
+  const allaLan = DB.getLan();
+  const samm = calcLanSummary(allaLan);
+
+  let html = `
+    <div class="page-header">
+      <div><h1 class="page-title">Mina lån</h1><p class="page-sub">Hantera dina lånedelar</p></div>
+      <button class="btn btn-primary" onclick="openLanModal()">+ Lägg till lånedel</button>
+    </div>`;
+
+  if(!allaLan.length) {
+    html += `<div class="empty"><div class="empty-icon">🏦</div><h3>Inga lånedelar</h3><p>Lägg till dina bolån för att komma igång.</p></div>`;
+    el.innerHTML = html;
+    return;
+  }
+
+  // Sammanfattning
+  html += `<div class="stat-grid">
+    <div class="stat-box accent"><div class="stat-lbl">Total skuld</div><div class="stat-val">${fmt(samm.total_skuld)}</div></div>
+    <div class="stat-box"><div class="stat-lbl">Kr/mån</div><div class="stat-val">${fmt(samm.total_manad)}</div></div>
+    <div class="stat-box"><div class="stat-lbl">Viktad ränta</div><div class="stat-val">${samm.viktad_ranta}%</div></div>
+    <div class="stat-box"><div class="stat-lbl">Ränta/år</div><div class="stat-val">${fmt(samm.arlig_ranta_kr)}</div></div>
+  </div>`;
+
+  // Lån per fastighet
+  const grouped = {};
+  allaLan.forEach(l => {
+    const fid = l.fastighet_id || 0;
+    if(!grouped[fid]) grouped[fid] = [];
+    grouped[fid].push(l);
+  });
+
+  Object.entries(grouped).forEach(([fid, lan]) => {
+    const f = fid!=='0' ? DB.getFastighetById(parseInt(fid)) : null;
+    html += `<div class="card">
+      <div class="card-header">
+        <div class="card-title">🏠 ${f?f.namn:'Okopplad fastighet'}</div>
+        <button class="btn btn-primary btn-sm" onclick="openLanModal(null,${fid})">+ Lånedel</button>
+      </div>`;
+    lan.forEach(l => {
+      const days = daysUntil(l.ranta_slutar);
+      const vs_market = window._marketAvg ? (parseFloat(l.ranta) - window._marketAvg).toFixed(2) : null;
+      const rateCls = vs_market > 0.3 ? 'bad' : vs_market > 0 ? 'warn' : 'ok';
+      const expiryBadge = days!==null ? (days<=30?`<span class="badge badge-red">🔥 ${days}d</span>`:days<=60?`<span class="badge badge-warn">⏰ ${days}d</span>`:days<=90?`<span class="badge badge-blue">📅 ${days}d</span>`:'') : '';
+      html += `<div class="lan-card">
+        <div class="lan-card-header" onclick="toggleLanCard('lc-${l.id}')">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="lan-bank">${l.bank||'Okänd bank'}</div>
+              ${expiryBadge}
+            </div>
+            <div class="lan-meta">${fmt(l.belopp)} kr · ${l.bindningstid||'Rörlig'}${l.ranta_slutar?' · '+l.ranta_slutar:''}</div>
+          </div>
+          <div style="text-align:right;display:flex;align-items:center;gap:12px">
+            <div>
+              <div class="lan-rate ${rateCls}">${l.ranta}%</div>
+              <div style="font-size:11px;color:var(--muted)">${fmt(Math.round(parseFloat(l.belopp)*parseFloat(l.ranta)/100/12))} kr/mån</div>
+            </div>
+            <button class="btn btn-ghost" data-deltype="lan" data-delid="${l.id}" data-delnamn="lån hos ${(l.bank||'?').replace(/"/g,'')}" onclick="event.stopPropagation();confirmDeleteBtn(this)">🗑</button>
+          </div>
+        </div>
+        <div class="lan-body" id="lc-${l.id}">
+          <div class="stat-grid" style="margin-bottom:8px;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+            <div><div class="stat-lbl">Belopp</div><div class="fw6">${fmt(l.belopp)} kr</div></div>
+            <div><div class="stat-lbl">Ränta</div><div class="fw6">${l.ranta}%</div></div>
+            <div><div class="stat-lbl">Amortering</div><div class="fw6">${l.amortering?fmt(l.amortering)+' kr/mån':'–'}</div></div>
+            <div><div class="stat-lbl">Fakturerat</div><div class="fw6">${l.fakturerat?fmt(l.fakturerat)+' kr/mån':'–'}</div></div>
+            <div><div class="stat-lbl">Bindningstid</div><div class="fw6">${l.bindningstid||'Rörlig'}</div></div>
+            <div><div class="stat-lbl">Förfaller</div><div class="fw6">${l.ranta_slutar||'–'}</div></div>
+          </div>
+          ${l.notering?`<div style="font-size:13px;color:var(--muted);margin-top:8px">📝 ${l.notering}</div>`:''}
+          <div style="margin-top:12px">
+            <button class="btn btn-secondary btn-sm" onclick="openLanModal(${l.id})">✏️ Redigera</button>
+          </div>
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+
+  el.innerHTML = html;
+}
+
+function toggleLanCard(id) {
+  const el = document.getElementById(id);
+  if(el) el.classList.toggle('open');
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENDER: ANALYS & FÖRHANDLING
+// ═══════════════════════════════════════════════════════════
+let _analysData = null;
+let _partSims = {};  // {lanId: {newRate}}
+
+async function renderAnalys() {
+  const el = document.getElementById('analys-content');
+  const allaLan = DB.getLan();
+  const samm = calcLanSummary(allaLan);
+
+  el.innerHTML = `
+    <div class="page-header">
+      <div><h1 class="page-title">Analys & Förhandling</h1><p class="page-sub">Marknadsdata och förhandlingsverktyg</p></div>
+    </div>
+    <div id="analys-loading" style="text-align:center;padding:40px;color:var(--muted)">Hämtar marknadsdata <span class="spinner"></span></div>
+    <div id="analys-body" style="display:none"></div>`;
+
+  if(!allaLan.length) {
+    el.innerHTML = el.innerHTML.replace('display:none','').replace('Hämtar marknadsdata <span class="spinner"></span>','');
+    document.getElementById('analys-loading').innerHTML = '<div class="empty"><div class="empty-icon">📊</div><h3>Inga lån</h3><p>Lägg till lånedelar under "Mina lån" för att se analys.</p></div>';
+    return;
+  }
+
+  // Hämta marknadsdata
+  let riksbank = null, scbRate = null;
+  const competitors = [
+    { name:'Landshypotek', rate:3.04, type:'listränta' },
+    { name:'SBAB',         rate:2.65, type:'snittränta' },
+    { name:'Skandia',      rate:2.51, type:'snittränta' },
+  ];
+
+  try {
+    const r = await fetch('https://api.riksbank.se/swea/v1/observations/latest/SECBREPOEFF');
+    if(r.ok) { const d=await r.json(); riksbank={rate:parseFloat(d.value),date:d.date?.slice(0,10)}; }
+  } catch(e){}
+
+  try {
+    const scbUrl = 'https://api.scb.se/OV0104/v1/doris/sv/ssd/START/FM/FM5001/FM5001A/RantorMFIMnads2';
+    const q = { query:[{code:'ContentsCode',selection:{filter:'item',values:['FM5001AH']}},{code:'Tid',selection:{filter:'top',values:['3']}}], response:{format:'json'} };
+    const sr = await fetch(scbUrl, {method:'POST',body:JSON.stringify(q)});
+    if(sr.ok) { const sd=await sr.json(); const obs=sd.data||[]; if(obs.length){const v=parseFloat(obs[obs.length-1].values[0]); scbRate=v>10?v/100:v;} }
+  } catch(e){}
+
+  const marketAvg = scbRate || 3.1;
+  window._marketAvg = marketAvg;
+  _analysData = { riksbank, marketAvg, competitors: [...competitors, {name:'SCB Marknadssnitt', rate:marketAvg, type:'SCB statistik'}] };
+
+  document.getElementById('analys-loading').style.display = 'none';
+  document.getElementById('analys-body').style.display = 'block';
+
+  buildAnalysHTML(samm, allaLan);
+}
+
+function buildAnalysHTML(samm, allaLan) {
+  const { riksbank, marketAvg, competitors } = _analysData;
+  const el = document.getElementById('analys-body');
+
+  let html = '';
+
+  // Marknadsinfo
+  html += `<div class="stat-grid">
+    ${riksbank?`<div class="stat-box"><div class="stat-lbl">Riksbankens styrränta</div><div class="stat-val">${riksbank.rate}%</div><div class="stat-note">per ${riksbank.date||'–'}</div></div>`:''}
+    <div class="stat-box"><div class="stat-lbl">SCB Marknadssnitt</div><div class="stat-val">${marketAvg.toFixed(2)}%</div><div class="stat-note">ny rörlig bolåneränta</div></div>
+    <div class="stat-box ${samm.viktad_ranta > marketAvg+0.25?'warn':''}">
+      <div class="stat-lbl">Din viktade ränta</div><div class="stat-val">${samm.viktad_ranta}%</div>
+      <div class="stat-note">${samm.viktad_ranta>marketAvg?(samm.viktad_ranta-marketAvg).toFixed(2)+'% över snitt':'Under snitt ✓'}</div>
+    </div>
+    <div class="stat-box"><div class="stat-lbl">Möjlig besparing</div><div class="stat-val">${fmt(Math.round(samm.total_skuld*Math.max(0,samm.viktad_ranta-marketAvg)/100/12))}</div><div class="stat-note">kr/mån om du når snittet</div></div>
+  </div>`;
+
+  // Per lånedel
+  html += `<div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
+    <h2 style="font-family:'Playfair Display',serif;font-size:1.3rem">Dina lånedelar</h2>
+  </div>`;
+
+  allaLan.forEach((l, i) => {
+    const belopp = parseFloat(l.belopp)||0;
+    const ranta = parseFloat(l.ranta)||0;
+    const monthly = Math.round(belopp*ranta/100/12);
+    const vs = (ranta - marketAvg).toFixed(2);
+    const cls = vs > 0.3 ? '🚨' : vs > 0 ? '⚠️' : '✅';
+    const days = daysUntil(l.ranta_slutar);
+    const urgentBadge = days!==null&&days<=30 ? `<span class="badge badge-red" style="margin-left:8px">🔥 Förfaller om ${days}d</span>` :
+                        days!==null&&days<=60 ? `<span class="badge badge-warn" style="margin-left:8px">⏰ ${days}d kvar</span>` : '';
+
+    const compRows = competitors.map(c => {
+      const cM = Math.round(belopp*c.rate/100/12);
+      const diff = cM - monthly;
+      const savingStr = diff < 0
+        ? `<span class="save-badge save-pos">spara ${fmt(-diff)} kr/mån</span>`
+        : diff > 0
+        ? `<span class="save-badge save-neg">+${fmt(diff)} kr/mån</span>`
+        : '<span style="color:var(--muted);font-size:12px">samma</span>';
+      return `<div class="konkurrent-row">
+        <div><span style="font-weight:600;font-size:14px">${c.name}</span> <span style="font-size:11px;color:var(--muted)">${c.type}</span></div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="font-weight:700">${c.rate.toFixed(2)}%</span>
+          <span style="font-size:12px;color:var(--muted)">→ ${fmt(cM)} kr/mån</span>
+          ${savingStr}
+        </div>
+      </div>`;
+    }).join('');
+
+    html += `<div class="analys-lan-card">
+      <div class="analys-lan-header">
+        <div>
+          <div style="font-size:17px;font-weight:700;margin-bottom:3px">${cls} ${l.bank||'Okänd bank'}${urgentBadge}</div>
+          <div style="font-size:13px;color:var(--muted)">${fmt(belopp)} kr &nbsp;·&nbsp; ${l.bindningstid||'Rörlig'}${l.ranta_slutar?' &nbsp;·&nbsp; förfaller '+l.ranta_slutar:''}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-family:'Playfair Display',serif;font-size:2rem;font-weight:700;color:${parseFloat(vs)>0.3?'var(--danger)':parseFloat(vs)>0?'var(--warn)':'var(--ok)'};line-height:1">${ranta}%</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:3px">${fmt(monthly)} kr/mån &nbsp;·&nbsp; ${parseFloat(vs)>0?'+'+vs:''+vs}% vs snitt</div>
+        </div>
+      </div>
+      <div class="analys-lan-body">
+        <div class="analys-section">
+          <div class="analys-section-title">🏦 Konkurrentpriser (rörlig ränta)</div>
+          ${compRows}
+        </div>
+        <div class="analys-section">
+          <div class="analys-section-title">🎯 Simulera ny ränta</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <span style="font-size:13px;color:var(--text2)">Om jag förhandlar till</span>
+            <input type="number" step="0.05" min="0" max="10" id="sim-${l.id}"
+              placeholder="${Math.max(marketAvg-0.1, 2.0).toFixed(2)}"
+              style="width:90px;padding:7px 10px;font-size:14px;font-weight:700;background:white;border:2px solid var(--border2)"
+              oninput="simLan('${l.id}',${belopp},${monthly},${ranta})">
+            <span style="font-size:13px">%</span>
+            <button onclick="simLan('${l.id}',${belopp},${monthly},${ranta})" class="btn btn-secondary btn-sm">Beräkna</button>
+          </div>
+          <div id="sim-result-${l.id}"></div>
+        </div>
+        <button data-lanid="${l.id}" data-bank="${(l.bank||'banken').replace(/"/g,'')}" data-belopp="${belopp}" data-ranta="${ranta}" data-monthly="${monthly}" onclick="copyArgBtn(this)"
+          style="width:100%;padding:10px 14px;background:rgba(139,92,246,.08);border:2px solid rgba(139,92,246,.3);border-radius:10px;font-size:13px;font-weight:700;color:#7c3aed;cursor:pointer;font-family:inherit;text-align:left">
+          💬 Kopiera skräddarsytt förhandlingsargument
+        </button>
+        <div id="arg-copied-${l.id}" style="display:none;font-size:11px;color:var(--ok);margin-top:4px;font-weight:600">✓ Kopierat!</div>
+      </div>
+    </div>`;
+  });
+
+  // Dynamiskt manus
+  html += `<div class="card" id="manus-card">
+    <div class="card-header">
+      <div class="card-title">💬 Förhandlingsmanus</div>
+      <button class="btn btn-secondary btn-sm" onclick="copyManus()">📋 Kopiera</button>
+    </div>
+    <div class="manus-update-note" id="manus-note">✨ Uppdaterat baserat på dina simuleringar</div>
+    <div class="manus-box" id="manus-box"></div>
+  </div>`;
+
+  el.innerHTML = html;
+  buildBaseManus(samm, allaLan);
+}
+
+function simLan(lanId, belopp, currentMonthly, currentRate) {
+  const newRate = parseFloat(document.getElementById('sim-'+lanId)?.value);
+  const resEl = document.getElementById('sim-result-'+lanId);
+  if(!resEl) return;
+  if(!newRate || newRate<=0 || newRate>15) {
+    resEl.innerHTML = '';
+    delete _partSims[lanId];
+    updateManus();
+    return;
+  }
+  const newMonthly = Math.round(belopp * newRate / 100 / 12);
+  const saving = currentMonthly - newMonthly;
+  const color = saving >= 0 ? 'var(--ok)' : 'var(--danger)';
+  resEl.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+      <div style="background:white;border-radius:8px;padding:10px">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;margin-bottom:4px">Ny kostnad</div>
+        <div style="font-size:1.2rem;font-family:'Playfair Display',serif">${fmt(newMonthly)} kr</div>
+        <div style="font-size:11px;color:var(--muted)">nu: ${fmt(currentMonthly)} kr</div>
+      </div>
+      <div style="background:white;border-radius:8px;padding:10px">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;margin-bottom:4px">Besparing/mån</div>
+        <div style="font-size:1.2rem;font-family:'Playfair Display',serif;color:${color}">${saving>=0?'':'-'}${fmt(Math.abs(saving))} kr</div>
+      </div>
+      <div style="background:white;border-radius:8px;padding:10px">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;margin-bottom:4px">Besparing/år</div>
+        <div style="font-size:1.2rem;font-family:'Playfair Display',serif;color:${color}">${saving>=0?'':'-'}${fmt(Math.abs(saving*12))} kr</div>
+      </div>
+    </div>`;
+
+  const l = DB.getLanById(parseInt(lanId));
+  if(l) _partSims[lanId] = { newRate, belopp, currentMonthly, newMonthly, saving, bank:l.bank||'banken', expiry:l.ranta_slutar||'', binding:l.bindningstid||'' };
+  updateManus();
+}
+
+function updateManus() {
+  const sims = Object.values(_partSims);
+  const noteEl = document.getElementById('manus-note');
+  if(!noteEl) return;
+  if(!sims.length) {
+    noteEl.style.display = 'none';
+    const allaLan = DB.getLan();
+    buildBaseManus(calcLanSummary(allaLan), allaLan);
+    return;
+  }
+  noteEl.style.display = 'block';
+  const allaLan = DB.getLan();
+  const samm = calcLanSummary(allaLan);
+  const totalSaving = sims.reduce((s,p)=>s+p.saving,0);
+  const loanLines = sims.map(p => {
+    const exp = p.expiry ? ` (förfaller ${p.expiry})` : '';
+    const l = DB.getLan().find(l => String(l.id) === String(Object.keys(_partSims).find(k => _partSims[k] === p)));
+    const oldRate = l ? l.ranta : '?';
+    return `• ${p.bank}${exp}: ${oldRate}% → ${p.newRate.toFixed(2)}% = spara ${fmt(p.saving)} kr/mån`;
+  }).join('\n');
+  const urgent = sims.filter(p=>p.expiry&&daysUntil(p.expiry)<=30).length;
+  const text = `Hej, jag ringer angående mina bolån på totalt ${fmt(samm.total_skuld)} kr hos er.
+
+Jag vill förhandla om följande lånedelar:
+
+${loanLines}
+
+Det ger en total besparing på ${fmt(totalSaving)} kr/mån = ${fmt(totalSaving*12)} kr/år.
+
+Marknadssnitt (SCB) är ${_analysData?.marketAvg?.toFixed(2)||'–'}% – ni erbjuder mig mer. Som lojal kund med låg belåningsgrad vill jag att ni matchar dessa nivåer.${urgent?`\n\nOBS: ${urgent} lån förfaller inom 30 dagar – jag behöver svar snabbt.`:''}
+
+Vad kan ni erbjuda?`;
+  document.getElementById('manus-box').innerHTML = text.split('\n').map(l=>l?`<p>${l}</p>`:'<br>').join('');
+}
+
+function buildBaseManus(samm, lan) {
+  const mv = _analysData?.marketAvg||3.1;
+  const diff = (samm.viktad_ranta - mv).toFixed(2);
+  const saving = fmt(Math.round(samm.total_skuld*Math.max(0,samm.viktad_ranta-mv)/100/12));
+  const text = `Hej, jag ringer angående mina bolån på totalt ${fmt(samm.total_skuld)} kr hos er.
+
+Min nuvarande viktade ränta är ${samm.viktad_ranta}%, medan SCB:s statistik visar att snitträntan för nya bolån just nu är ${mv.toFixed(2)}%.
+
+${parseFloat(diff)>0?`Jag betalar ${diff}% mer än snitt, vilket kostar mig ${saving} kr extra i månaden.`:'Min ränta är i linje med marknadssnitt.'}
+
+Jag är en lojal kund och vill gärna fortsätta hos er, men behöver att ni ser över mina villkor. Vad kan ni erbjuda?
+
+Tips: Fyll i simuleringsräntor på respektive lån ovan för ett mer detaljerat manus.`;
+  const el = document.getElementById('manus-box');
+  if(el) el.innerHTML = text.split('\n').map(l=>l?`<p>${l}</p>`:'<br>').join('');
+}
+
+function copyArg(lanId, bank, belopp, ranta, monthly) {
+  const { competitors, marketAvg } = _analysData || { competitors:[], marketAvg:3.1 };
+  const best = competitors.reduce((b,c)=>c.rate<b.rate?c:b, competitors[0]||{rate:marketAvg,name:'marknaden',type:'snitt'});
+  const bestM = Math.round(belopp*best.rate/100/12);
+  const saving = monthly - bestM;
+  const text = `Jag har ett lån på ${fmt(belopp)} kr hos er med ${ranta}% ränta – det kostar mig ${fmt(monthly)} kr/mån.
+
+${best.name} erbjuder ${best.rate.toFixed(2)}% (${best.type}), vilket ger ${fmt(bestM)} kr/mån – alltså ${fmt(saving)} kr/mån billigare.
+
+Min belåningsgrad är låg och jag är lojal kund. Kan ni matcha ${best.rate.toFixed(2)}% på detta lån?`;
+  navigator.clipboard.writeText(text).then(()=>{
+    const el = document.getElementById('arg-copied-'+lanId);
+    if(el){ el.style.display='block'; setTimeout(()=>el.style.display='none',2500); }
+  });
+}
+
+function copyManus() {
+  const text = document.getElementById('manus-box')?.innerText||'';
+  navigator.clipboard.writeText(text).then(()=>{
+    flash('','','ok');
+    const btn = document.querySelector('#manus-card .btn-secondary');
+    if(btn){ const orig=btn.textContent; btn.textContent='✓ Kopierat!'; setTimeout(()=>btn.textContent=orig,2000); }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+// MODALS: FASTIGHET
+// ═══════════════════════════════════════════════════════════
+let _editFastighetId = null;
+let marketManualOverride = false;
+
+function openFastighetModal(id) {
+  _editFastighetId = id || null;
+  marketManualOverride = false;
+  document.getElementById('fastighet-flash').innerHTML = '';
+  document.getElementById('modal-fastighet-title').textContent = id ? '✏️ Redigera fastighet' : '🏡 Lägg till fastighet';
+  const fields = ['f-namn','f-adress','f-kop','f-yta','f-tax','f-pant','f-marknad'];
+  fields.forEach(f => document.getElementById(f).value = '');
+  if(id) {
+    const f = DB.getFastighetById(id);
+    if(f) {
+      document.getElementById('f-namn').value = f.namn||'';
+      document.getElementById('f-adress').value = f.adress||'';
+      document.getElementById('f-kop').value = f.kopeskilling||'';
+      document.getElementById('f-yta').value = f.boyta_kvm||'';
+      document.getElementById('f-tax').value = f.taxvarde||'';
+      document.getElementById('f-pant').value = f.pantbrev||'';
+      document.getElementById('f-marknad').value = f.marknadsvarde||'';
+      if(f.taxvarde) { document.getElementById('tax-calc-info').style.display='flex'; document.getElementById('tax-calc-val').textContent=fmt(Math.round(f.taxvarde*1.4))+' kr'; }
+    }
+  }
+  openModal('modal-fastighet');
+}
+
+function updateTaxCalc() {
+  const tax = parseFloat(document.getElementById('f-tax').value)||0;
+  const infoEl = document.getElementById('tax-calc-info');
+  const valEl = document.getElementById('tax-calc-val');
+  if(tax>0) {
+    const mv = Math.round(tax * 1.4);
+    infoEl.style.display = 'flex';
+    valEl.textContent = fmt(mv) + ' kr';
+    if(!marketManualOverride) document.getElementById('f-marknad').value = mv;
+  } else {
+    infoEl.style.display = 'none';
+  }
+}
+
+function sparaFastighet() {
+  const namn = document.getElementById('f-namn').value.trim();
+  if(!namn) { flash('fastighet-flash','Namn krävs.','err'); return; }
+  const data = {
+    namn,
+    adress: document.getElementById('f-adress').value.trim(),
+    kopeskilling: parseFloat(document.getElementById('f-kop').value)||null,
+    boyta_kvm: parseFloat(document.getElementById('f-yta').value)||null,
+    taxvarde: parseFloat(document.getElementById('f-tax').value)||null,
+    pantbrev: parseFloat(document.getElementById('f-pant').value)||0,
+    marknadsvarde: parseFloat(document.getElementById('f-marknad').value)||null,
+  };
+  if(_editFastighetId) { DB.updateFastighet(_editFastighetId, data); }
+  else { DB.addFastighet(data); }
+  closeModal('modal-fastighet');
+  renderOversikt();
+}
+
+// ═══════════════════════════════════════════════════════════
+// MODALS: LÅN
+// ═══════════════════════════════════════════════════════════
+let _editLanId = null;
+
+function openLanModal(id, fastighetId) {
+  _editLanId = id || null;
+  document.getElementById('lan-flash').innerHTML = '';
+  document.getElementById('modal-lan-title').textContent = id ? '✏️ Redigera lånedel' : '🏦 Lägg till lånedel';
+
+  // Fyll fastigheter i dropdown
+  const sel = document.getElementById('l-fastighet');
+  const fastigheter = DB.getFastigheter();
+  sel.innerHTML = fastigheter.map(f=>`<option value="${f.id}">${f.namn}</option>`).join('');
+  if(!fastigheter.length) sel.innerHTML = '<option value="">Ingen fastighet</option>';
+
+  // Rensa fält
+  ['l-bank','l-belopp','l-ranta','l-amort','l-fakt','l-slutar','l-not'].forEach(f=>document.getElementById(f).value='');
+  document.getElementById('l-bind').value = 'Rörlig';
+
+  if(id) {
+    const l = DB.getLanById(id);
+    if(l) {
+      document.getElementById('l-bank').value = l.bank||'';
+      document.getElementById('l-belopp').value = l.belopp||'';
+      document.getElementById('l-ranta').value = l.ranta||'';
+      document.getElementById('l-amort').value = l.amortering||'';
+      document.getElementById('l-fakt').value = l.fakturerat||'';
+      document.getElementById('l-bind').value = l.bindningstid||'Rörlig';
+      document.getElementById('l-slutar').value = l.ranta_slutar||'';
+      document.getElementById('l-not').value = l.notering||'';
+      if(l.fastighet_id) sel.value = l.fastighet_id;
+    }
+  } else if(fastighetId && fastighetId!=='0') {
+    sel.value = fastighetId;
+  }
+
+  openModal('modal-lan');
+}
+
+function sparaLan() {
+  const belopp = parseFloat(document.getElementById('l-belopp').value);
+  const ranta = parseFloat(document.getElementById('l-ranta').value);
+  if(!belopp || !ranta) { flash('lan-flash','Belopp och ränta krävs.','err'); return; }
+  const fastighetEl = document.getElementById('l-fastighet');
+  const data = {
+    bank: document.getElementById('l-bank').value.trim(),
+    belopp, ranta,
+    amortering: parseFloat(document.getElementById('l-amort').value)||0,
+    fakturerat: parseFloat(document.getElementById('l-fakt').value)||0,
+    bindningstid: document.getElementById('l-bind').value,
+    ranta_slutar: document.getElementById('l-slutar').value||null,
+    notering: document.getElementById('l-not').value.trim(),
+    fastighet_id: fastighetEl.value ? parseInt(fastighetEl.value) : null,
+  };
+  if(_editLanId) { DB.updateLan(_editLanId, data); }
+  else { DB.addLan(data); }
+  closeModal('modal-lan');
+  renderLan();
+  // Uppdatera analys om den är öppen
+  if(document.getElementById('page-analys')?.classList.contains('active')) renderAnalys();
+}
+
+// ═══════════════════════════════════════════════════════════
+// BEKRÄFTA RADERA
+// ═══════════════════════════════════════════════════════════
+function confirmDelete(type, id, namn) {
+  document.getElementById('confirm-title').textContent = `Ta bort ${namn}?`;
+  document.getElementById('confirm-text').textContent =
+    type==='fastighet' ? 'Alla lån kopplade till denna fastighet tas bort.' : 'Lånedelen tas bort permanent.';
+  document.getElementById('confirm-ok').onclick = () => {
+    if(type==='fastighet') { DB.deleteFastighet(id); renderOversikt(); }
+    else { DB.deleteLan(id); renderLan(); }
+    closeModal('modal-confirm');
+  };
+  openModal('modal-confirm');
+}
+
+// ═══════════════════════════════════════════════════════════
+// EXPORT / IMPORT
+// ═══════════════════════════════════════════════════════════
+function exportData() {
+  const data = DB.get();
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `bolane-backup-${today()}.json`;
+  a.click();
+}
+
+function importData() {
+  const file = document.getElementById('import-file').files[0];
+  if(!file) { flash('import-flash','Välj en fil först.','err'); return; }
+  if(!file.name.endsWith('.json')) { flash('import-flash','Filen måste vara en .json-fil.','err'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const imported = JSON.parse(e.target.result);
+      // Validera att det är en riktig bolane-backup
+      if(!Array.isArray(imported.fastigheter) && !Array.isArray(imported.lan)) {
+        flash('import-flash','Ogiltig backup-fil - saknar fastigheter och lan.','err');
+        return;
+      }
+      // Importera allt fran backupen inklusive PIN
+      const current = DB.get();
+      const merged = {
+        ...current,
+        fastigheter: Array.isArray(imported.fastigheter) ? imported.fastigheter : current.fastigheter,
+        lan: Array.isArray(imported.lan) ? imported.lan : current.lan,
+        nextId: imported.nextId || current.nextId,
+        pin: imported.pin || current.pin,
+      };
+      const fCount = merged.fastigheter.length;
+      const lCount = merged.lan.length;
+      localStorage.setItem(DB.KEY, JSON.stringify(merged));
+      flash('import-flash', 'Importerade ' + fCount + ' fastighet' + (fCount!==1?'er':'') + ' och ' + lCount + ' lan. Laddar om...', 'ok');
+      setTimeout(() => { sessionStorage.removeItem('blog_in'); closeModal('modal-export'); location.reload(); }, 1800);
+    } catch(err) {
+      flash('import-flash','Kunde inte lasa filen - ar det en giltig JSON?','err');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ═══════════════════════════════════════════════════════════
+// MODAL HELPERS
+// ═══════════════════════════════════════════════════════════
+function openModal(id) { document.getElementById(id)?.classList.add('open'); }
+function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if(e.target===m) m.classList.remove('open'); });
+});
+
+// Shake keyframe
+const style = document.createElement('style');
+style.textContent = '@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}';
+document.head.appendChild(style);
+
+function confirmDeleteBtn(btn) {
+  const type = btn.dataset.deltype;
+  const id = parseInt(btn.dataset.delid);
+  const namn = btn.dataset.delnamn;
+  confirmDelete(type, id, namn);
+}
+
+function copyArgBtn(btn) {
+  const lanId = btn.dataset.lanid;
+  const bank = btn.dataset.bank;
+  const belopp = parseFloat(btn.dataset.belopp);
+  const ranta = parseFloat(btn.dataset.ranta);
+  const monthly = parseFloat(btn.dataset.monthly);
+  copyArg(lanId, bank, belopp, ranta, monthly);
+}
+
+// ═══════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════
+checkAuth();
+</script>
+</body>
+</html>
